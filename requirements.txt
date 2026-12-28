@@ -1,0 +1,12 @@
+# Core analysis (analyze_soc_ppa.py and mobile_soc_ppa_analytics.ipynb)
+numpy
+pandas
+scikit-learn
+matplotlib
+
+# Notebook build/execution and presentation build
+nbformat
+nbclient
+python-pptx
+jupyter
+ipython
