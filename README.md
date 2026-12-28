@@ -4,7 +4,7 @@ A benchmark-driven comparison of 26 commercial mobile processors (2021-2025) acr
 
 **Decision this analysis enables:** where Snapdragon flagships lead or trail competitors on performance, efficiency per published TDP proxy, and GPU thermal stability, and which gap is worth testing as the next engineering priority.
 
-**[View Visual Case Study in Notion](https://app.notion.com/p/443713db351081278c1fee90e7d33c2b)** · **[Full EdoAnalytics Portfolio](https://app.notion.com/p/43a713db3510814eb1dae7df923ae284)**
+**[View Visual Case Study in Notion](https://eduardosafe.notion.site/Mobile-SoC-PPA-Thermal-Efficiency-Analytics-Qualcomm-Snapdragon-vs-Competitors-443713db351081278c1fee90e7d33c2b)** · **[Full EdoAnalytics Portfolio](https://eduardosafe.notion.site/Portfolio-Eduardo-Santos-Flores-43a713db3510814eb1dae7df923ae284)**
 
 ---
 
@@ -107,4 +107,4 @@ Benchmark and specification data from NanoReview (https://nanoreview.net/en/soc-
 
 ---
 
-**Eduardo Santos Flores** · EdoAnalytics · [LinkedIn](https://www.linkedin.com/in/biengineer) · [Notion Portfolio](https://app.notion.com/p/43a713db3510814eb1dae7df923ae284)
+**Eduardo Santos Flores** · EdoAnalytics · [LinkedIn](https://www.linkedin.com/in/biengineer) · [Notion Portfolio](https://eduardosafe.notion.site/Portfolio-Eduardo-Santos-Flores-43a713db3510814eb1dae7df923ae284)
