@@ -113,32 +113,126 @@
   "foundry_summary": {
     "Samsung": {
       "n": 7,
+      "tdp_n": 5,
       "median_gb6_multi": 4431.0,
       "mean_gb6_multi": 5086.0,
       "median_gb6_single": 1707.0,
       "median_battery_score": 88.0,
       "mean_battery_score": 87.86,
       "median_snl": 982.0,
-      "median_multi_per_w": 743.0
+      "median_multi_per_w": 743.0,
+      "vendors": {
+        "Google": 3,
+        "Samsung": 3,
+        "Qualcomm": 1
+      }
     },
     "TSMC": {
       "n": 19,
+      "tdp_n": 15,
       "median_gb6_multi": 6649.0,
       "mean_gb6_multi": 7313.8,
       "median_gb6_single": 2315.0,
       "median_battery_score": 92.0,
       "mean_battery_score": 92.63,
       "median_snl": 1688.0,
-      "median_multi_per_w": 949.9
+      "median_multi_per_w": 949.9,
+      "vendors": {
+        "Qualcomm": 8,
+        "Apple": 5,
+        "MediaTek": 5,
+        "Google": 1
+      }
+    }
+  },
+  "foundry_composition": {
+    "Samsung": {
+      "n": 7,
+      "google_tensor": 3,
+      "samsung_exynos": 3,
+      "qualcomm_snapdragon": 1,
+      "chips": [
+        "Google Tensor G2",
+        "Google Tensor G3",
+        "Google Tensor G4",
+        "Qualcomm Snapdragon 8 Gen 1",
+        "Samsung Exynos 2200",
+        "Samsung Exynos 2400",
+        "Samsung Exynos 2500"
+      ],
+      "note": "Samsung Foundry group mixes 3 Google Tensor, 3 Samsung Exynos, and 1 Qualcomm Snapdragon chip, so vendor and foundry are confounded."
+    },
+    "TSMC": {
+      "n": 19,
+      "vendors": {
+        "Qualcomm": 8,
+        "Apple": 5,
+        "MediaTek": 5,
+        "Google": 1
+      }
     }
   },
   "permutation_tests": {
+    "formula": "(count + 1) / (n_perm + 1)",
+    "n_perm": 1000,
+    "mean": {
+      "gb6_multi": {
+        "diff": 2227.8,
+        "p": 0.023976,
+        "p_display": "0.024",
+        "exceedances": 23,
+        "n_perm": 1000
+      },
+      "battery_score": {
+        "diff": 4.77,
+        "p": 0.000999,
+        "p_display": "< 0.001",
+        "exceedances": 0,
+        "n_perm": 1000
+      },
+      "snl_score": {
+        "diff": 536.6,
+        "p": 0.084915,
+        "p_display": "0.085",
+        "exceedances": 84,
+        "n_perm": 1000
+      }
+    },
+    "median": {
+      "gb6_multi": {
+        "diff": 2218.0,
+        "p": 0.110889,
+        "p_display": "0.111",
+        "exceedances": 110,
+        "n_perm": 1000
+      },
+      "battery_score": {
+        "diff": 4.0,
+        "p": 0.003996,
+        "p_display": "0.004",
+        "exceedances": 3,
+        "n_perm": 1000
+      },
+      "snl_score": {
+        "diff": 706.0,
+        "p": 0.124875,
+        "p_display": "0.125",
+        "exceedances": 124,
+        "n_perm": 1000
+      }
+    },
     "gb6_multi_diff": 2227.8,
-    "gb6_multi_p": 0.023,
+    "gb6_multi_p": 0.023976,
+    "gb6_multi_p_display": "0.024",
     "battery_diff": 4.77,
-    "battery_p": 0.0,
+    "battery_p": 0.000999,
+    "battery_p_display": "< 0.001",
     "snl_diff": 536.6,
-    "snl_p": 0.084
+    "snl_p": 0.084915,
+    "snl_p_display": "0.085",
+    "gb6_multi_median_diff": 2218.0,
+    "gb6_multi_median_p": 0.110889,
+    "gb6_multi_median_p_display": "0.111"
   },
   "node_summary": {
     "3nm": {
@@ -165,6 +259,11 @@
       "median_battery": 90.0,
       "median_multi_per_w": 755.6
     }
+  },
+  "node_scaling": {
+    "multi_4nm_to_3nm_pct": 76.5,
+    "eff_4nm_to_3nm_pct": 35.2,
+    "foundry_median_pts_per_w_pct": 27.8
   },
   "gpu_pareto_frontier": [
     {
@@ -234,6 +333,238 @@
       "vendor": "Qualcomm",
       "gb6_multi": 11047,
       "battery_score": 92
+    }
+  ],
+  "sustained_gpu_ranking": [
+    {
+      "soc_name": "Apple A19 Pro",
+      "vendor": "Apple",
+      "snl_score": 2487.0,
+      "snl_stability_pct": 76.0,
+      "sustained_snl": 1890.1,
+      "rank": 1
+    },
+    {
+      "soc_name": "Qualcomm Snapdragon 8 Elite Gen 5",
+      "vendor": "Qualcomm",
+      "snl_score": 2737.0,
+      "snl_stability_pct": 67.0,
+      "sustained_snl": 1833.8,
+      "rank": 2
+    },
+    {
+      "soc_name": "MediaTek Dimensity 9500",
+      "vendor": "MediaTek",
+      "snl_score": 3119.0,
+      "snl_stability_pct": 57.0,
+      "sustained_snl": 1777.8,
+      "rank": 3
+    },
+    {
+      "soc_name": "MediaTek Dimensity 9400",
+      "vendor": "MediaTek",
+      "snl_score": 2371.0,
+      "snl_stability_pct": 61.0,
+      "sustained_snl": 1446.3,
+      "rank": 4
+    },
+    {
+      "soc_name": "Qualcomm Snapdragon 8s Gen 4",
+      "vendor": "Qualcomm",
+      "snl_score": 1688.0,
+      "snl_stability_pct": 83.0,
+      "sustained_snl": 1401.0,
+      "rank": 5
+    },
+    {
+      "soc_name": "Qualcomm Snapdragon 8 Gen 3",
+      "vendor": "Qualcomm",
+      "snl_score": 1652.0,
+      "snl_stability_pct": 79.0,
+      "sustained_snl": 1305.1,
+      "rank": 6
+    },
+    {
+      "soc_name": "MediaTek Dimensity 9300",
+      "vendor": "MediaTek",
+      "snl_score": 1814.0,
+      "snl_stability_pct": 68.0,
+      "sustained_snl": 1233.5,
+      "rank": 7
+    },
+    {
+      "soc_name": "Apple A18 Pro",
+      "vendor": "Apple",
+      "snl_score": 1732.0,
+      "snl_stability_pct": 71.0,
+      "sustained_snl": 1229.7,
+      "rank": 8
+    },
+    {
+      "soc_name": "Samsung Exynos 2500",
+      "vendor": "Samsung",
+      "snl_score": 2231.0,
+      "snl_stability_pct": 54.0,
+      "sustained_snl": 1204.7,
+      "rank": 9
+    },
+    {
+      "soc_name": "Samsung Exynos 2400",
+      "vendor": "Samsung",
+      "snl_score": 1769.0,
+      "snl_stability_pct": 67.0,
+      "sustained_snl": 1185.2,
+      "rank": 10
+    },
+    {
+      "soc_name": "Apple A17 Pro",
+      "vendor": "Apple",
+      "snl_score": 1391.0,
+      "snl_stability_pct": 71.0,
+      "sustained_snl": 987.6,
+      "rank": 11
+    },
+    {
+      "soc_name": "Google Tensor G5",
+      "vendor": "Google",
+      "snl_score": 1012.0,
+      "snl_stability_pct": 96.0,
+      "sustained_snl": 971.5,
+      "rank": 12
+    },
+    {
+      "soc_name": "Qualcomm Snapdragon 7 Plus Gen 3",
+      "vendor": "Qualcomm",
+      "snl_score": 967.0,
+      "snl_stability_pct": 98.0,
+      "sustained_snl": 947.7,
+      "rank": 13
+    },
+    {
+      "soc_name": "Qualcomm Snapdragon 8s Gen 3",
+      "vendor": "Qualcomm",
+      "snl_score": 1033.0,
+      "snl_stability_pct": 90.0,
+      "sustained_snl": 929.7,
+      "rank": 14
+    },
+    {
+      "soc_name": "Google Tensor G4",
+      "vendor": "Google",
+      "snl_score": 1049.0,
+      "snl_stability_pct": 84.0,
+      "sustained_snl": 881.2,
+      "rank": 15
+    },
+    {
+      "soc_name": "Qualcomm Snapdragon 8 Gen 2",
+      "vendor": "Qualcomm",
+      "snl_score": 1092.0,
+      "snl_stability_pct": 67.0,
+      "sustained_snl": 731.6,
+      "rank": 16
+    },
+    {
+      "soc_name": "Google Tensor G3",
+      "vendor": "Google",
+      "snl_score": 982.0,
+      "snl_stability_pct": 74.0,
+      "sustained_snl": 726.7,
+      "rank": 17
+    },
+    {
+      "soc_name": "Samsung Exynos 2200",
+      "vendor": "Samsung",
+      "snl_score": 900.0,
+      "snl_stability_pct": 66.0,
+      "sustained_snl": 594.0,
+      "rank": 18
+    },
+    {
+      "soc_name": "Google Tensor G2",
+      "vendor": "Google",
+      "snl_score": 702.0,
+      "snl_stability_pct": 78.0,
+      "sustained_snl": 547.6,
+      "rank": 19
+    },
+    {
+      "soc_name": "MediaTek Dimensity 9000",
+      "vendor": "MediaTek",
+      "snl_score": 775.0,
+      "snl_stability_pct": 63.0,
+      "sustained_snl": 488.2,
+      "rank": 20
+    }
+  ],
+  "sustained_gpu_highlights": {
+    "overall_leader": "Apple A19 Pro",
+    "overall_leader_score": 1890.1,
+    "android_leader": "Qualcomm Snapdragon 8 Elite Gen 5",
+    "android_leader_score": 1833.8,
+    "android_runner_up": "MediaTek Dimensity 9500",
+    "android_runner_up_score": 1777.8,
+    "ranked_n": 20,
+    "excluded_n": 4
+  },
+  "sustained_gpu_excluded": [
+    {
+      "soc_name": "MediaTek Dimensity 9200",
+      "vendor": "MediaTek",
+      "snl_score": 1351.0
+    },
+    {
+      "soc_name": "Qualcomm Snapdragon 8 Gen 1",
+      "vendor": "Qualcomm",
+      "snl_score": 729.0
+    },
+    {
+      "soc_name": "Qualcomm Snapdragon 8 Elite (Gen 4)",
+      "vendor": "Qualcomm",
+      "snl_score": 2386.0
+    },
+    {
+      "soc_name": "Qualcomm Snapdragon 8 Gen 5",
+      "vendor": "Qualcomm",
+      "snl_score": 1823.0
+    }
+  ],
+  "tdp_efficiency_excluded": [
+    {
+      "soc_name": "Apple A19 Pro",
+      "vendor": "Apple",
+      "foundry": "TSMC",
+      "release_year": 2025
+    },
+    {
+      "soc_name": "Google Tensor G4",
+      "vendor": "Google",
+      "foundry": "Samsung",
+      "release_year": 2024
+    },
+    {
+      "soc_name": "Google Tensor G5",
+      "vendor": "Google",
+      "foundry": "TSMC",
+      "release_year": 2025
+    },
+    {
+      "soc_name": "MediaTek Dimensity 9400",
+      "vendor": "MediaTek",
+      "foundry": "TSMC",
+      "release_year": 2024
+    },
+    {
+      "soc_name": "Qualcomm Snapdragon 8s Gen 4",
+      "vendor": "Qualcomm",
+      "foundry": "TSMC",
+      "release_year": 2025
+    },
+    {
+      "soc_name": "Samsung Exynos 2500",
+      "vendor": "Samsung",
+      "foundry": "Samsung",
+      "release_year": 2025
     }
   ],
   "top_efficiency_per_w": [
@@ -351,11 +682,77 @@
       "cv5_20seed_r2_min": 0.7772
     }
   },
+  "clock_only_baseline": {
+    "features": [
+      "clock_mhz"
+    ],
+    "loocv_r2": 0.8103,
+    "loocv_mae": 814.8,
+    "loocv_rmse": 948.3
+  },
   "temporal_eval": {
     "train_n": 19,
     "test_n": 7,
     "test_r2": 0.7698,
-    "test_mae": 721.0
+    "test_mae": 721.0,
+    "per_chip": [
+      {
+        "soc_name": "Apple A19 Pro",
+        "vendor": "Apple",
+        "actual_gb6_multi": 10558,
+        "predicted_gb6_multi": 9227.8,
+        "error": -1330.2,
+        "abs_error": 1330.2
+      },
+      {
+        "soc_name": "Google Tensor G5",
+        "vendor": "Google",
+        "actual_gb6_multi": 6054,
+        "predicted_gb6_multi": 7426.8,
+        "error": 1372.8,
+        "abs_error": 1372.8
+      },
+      {
+        "soc_name": "MediaTek Dimensity 9500",
+        "vendor": "MediaTek",
+        "actual_gb6_multi": 10402,
+        "predicted_gb6_multi": 9869.4,
+        "error": -532.6,
+        "abs_error": 532.6
+      },
+      {
+        "soc_name": "Qualcomm Snapdragon 8s Gen 4",
+        "vendor": "Qualcomm",
+        "actual_gb6_multi": 6649,
+        "predicted_gb6_multi": 6174.6,
+        "error": -474.4,
+        "abs_error": 474.4
+      },
+      {
+        "soc_name": "Qualcomm Snapdragon 8 Gen 5",
+        "vendor": "Qualcomm",
+        "actual_gb6_multi": 9119,
+        "predicted_gb6_multi": 9099.8,
+        "error": -19.2,
+        "abs_error": 19.2
+      },
+      {
+        "soc_name": "Qualcomm Snapdragon 8 Elite Gen 5",
+        "vendor": "Qualcomm",
+        "actual_gb6_multi": 11047,
+        "predicted_gb6_multi": 10864.1,
+        "error": -182.9,
+        "abs_error": 182.9
+      },
+      {
+        "soc_name": "Samsung Exynos 2500",
+        "vendor": "Samsung",
+        "actual_gb6_multi": 7874,
+        "predicted_gb6_multi": 6739.0,
+        "error": -1135.0,
+        "abs_error": 1135.0
+      }
+    ]
   },
   "ridge_std_coefs": {
     "release_year": 550.7,
@@ -364,5 +761,61 @@
     "clock_mhz": 903.4,
     "cores": 361.9,
     "is_custom_or_all_big": 959.4
+  },
+  "ridge_loocv_coef_stability": {
+    "release_year": {
+      "full_fit": 550.7,
+      "loocv_min": 454.8,
+      "loocv_max": 649.9,
+      "loocv_range": 195.1,
+      "loocv_std": 34.2,
+      "sign_flips": false
+    },
+    "process_nm": {
+      "full_fit": -115.0,
+      "loocv_min": -185.3,
+      "loocv_max": -16.7,
+      "loocv_range": 168.5,
+      "loocv_std": 30.8,
+      "sign_flips": false
+    },
+    "is_tsmc": {
+      "full_fit": 115.1,
+      "loocv_min": 11.0,
+      "loocv_max": 179.5,
+      "loocv_range": 168.5,
+      "loocv_std": 33.2,
+      "sign_flips": false
+    },
+    "clock_mhz": {
+      "full_fit": 903.4,
+      "loocv_min": 822.2,
+      "loocv_max": 998.9,
+      "loocv_range": 176.7,
+      "loocv_std": 37.0,
+      "sign_flips": false
+    },
+    "cores": {
+      "full_fit": 361.9,
+      "loocv_min": 279.8,
+      "loocv_max": 503.4,
+      "loocv_range": 223.6,
+      "loocv_std": 44.1,
+      "sign_flips": false
+    },
+    "is_custom_or_all_big": {
+      "full_fit": 959.4,
+      "loocv_min": 739.1,
+      "loocv_max": 1042.1,
+      "loocv_range": 302.9,
+      "loocv_std": 49.3,
+      "sign_flips": false
+    }
+  },
+  "feature_notes": {
+    "release_year": "Generational proxy for design era, not a pre-silicon design knob.",
+    "clock_mhz": "Published peak CPU clock.",
+    "is_tsmc": "Foundry indicator. LOOCV folds can move this coefficient because foundry is confounded with vendor and node.",
+    "process_nm": "Process node in nanometers. Smaller values indicate newer nodes; LOOCV range should be read with the foundry caveat."
   }
 }

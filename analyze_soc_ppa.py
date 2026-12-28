@@ -2,9 +2,9 @@ import json
 import os
 import numpy as np
 import pandas as pd
-import matplotlib as mpl
 import matplotlib.pyplot as plt
 from matplotlib import font_manager
+from matplotlib.patches import Patch
 from sklearn.linear_model import LinearRegression, Ridge
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.model_selection import LeaveOneOut, KFold, cross_val_predict
@@ -59,6 +59,16 @@ plt.rcParams["axes.labelcolor"] = slate
 plt.rcParams["xtick.color"] = slate
 plt.rcParams["ytick.color"] = slate
 
+
+def add_watermark(fig):
+    fig.subplots_adjust(top=min(fig.subplotpars.top, 0.90))
+    fig.text(0.995, 0.985, "EdoAnalytics", ha="right", va="top", fontsize=8, color=muted, alpha=0.9)
+
+
+def p_display(p_val):
+    return "< 0.001" if p_val < 0.001 else f"{p_val:.3f}"
+
+
 # I audit data quality and missingness before computing any derived metric
 audit = {
     "total_socs": int(len(df)),
@@ -103,28 +113,42 @@ snap_gains = {
     "oryon_jump_single_pct": round((snap_df.iloc[3]["gb6_single"] / snap_df.iloc[2]["gb6_single"] - 1) * 100, 1),
 }
 
-# I compare TSMC vs Samsung foundries and run a 1000-iteration permutation test
+# I compare TSMC vs Samsung foundries and run a 1000-iteration permutation test.
+# The p-value uses (count + 1) / (n_perm + 1) so a zero-exceedance result is never stored as 0.0.
 rng = np.random.default_rng(42)
-def perm_test_diff(values, group_mask, n_iter=1000):
-    obs = values[group_mask].mean() - values[~group_mask].mean()
+N_PERM = 1000
+
+
+def perm_test_diff(values, group_mask, n_iter=N_PERM, stat="mean"):
+    reducer = np.mean if stat == "mean" else np.median
+    obs = float(reducer(values[group_mask]) - reducer(values[~group_mask]))
     diffs = np.empty(n_iter)
     n1 = int(group_mask.sum())
     for i in range(n_iter):
         perm = rng.permutation(values)
-        diffs[i] = perm[:n1].mean() - perm[n1:].mean()
-    p_val = float((np.abs(diffs) >= abs(obs)).mean())
-    return float(obs), p_val
+        diffs[i] = reducer(perm[:n1]) - reducer(perm[n1:])
+    count = int(np.sum(np.abs(diffs) >= abs(obs)))
+    p_val = float((count + 1) / (n_iter + 1))
+    return obs, p_val, count
+
 
 tsmc_mask = (df["foundry"] == "TSMC").values
-obs_multi, p_multi = perm_test_diff(df["gb6_multi"].values, tsmc_mask)
-obs_batt, p_batt = perm_test_diff(df["battery_score"].values, tsmc_mask)
+obs_multi, p_multi, c_multi = perm_test_diff(df["gb6_multi"].values, tsmc_mask, stat="mean")
+obs_batt, p_batt, c_batt = perm_test_diff(df["battery_score"].values, tsmc_mask, stat="mean")
 snl_valid = df.dropna(subset=["snl_score"])
-obs_snl, p_snl = perm_test_diff(snl_valid["snl_score"].values, (snl_valid["foundry"] == "TSMC").values)
+obs_snl, p_snl, c_snl = perm_test_diff(snl_valid["snl_score"].values, (snl_valid["foundry"] == "TSMC").values, stat="mean")
+
+obs_multi_med, p_multi_med, c_multi_med = perm_test_diff(df["gb6_multi"].values, tsmc_mask, stat="median")
+obs_batt_med, p_batt_med, c_batt_med = perm_test_diff(df["battery_score"].values, tsmc_mask, stat="median")
+obs_snl_med, p_snl_med, c_snl_med = perm_test_diff(
+    snl_valid["snl_score"].values, (snl_valid["foundry"] == "TSMC").values, stat="median"
+)
 
 foundry_summary = {}
 for f_name, grp in df.groupby("foundry"):
     foundry_summary[f_name] = {
         "n": int(len(grp)),
+        "tdp_n": int(grp["tdp_w"].notna().sum()),
         "median_gb6_multi": round(float(grp["gb6_multi"].median()), 1),
         "mean_gb6_multi": round(float(grp["gb6_multi"].mean()), 1),
         "median_gb6_single": round(float(grp["gb6_single"].median()), 1),
@@ -132,7 +156,24 @@ for f_name, grp in df.groupby("foundry"):
         "mean_battery_score": round(float(grp["battery_score"].mean()), 2),
         "median_snl": round(float(grp["snl_score"].dropna().median()), 1) if grp["snl_score"].notna().any() else None,
         "median_multi_per_w": round(float(grp["gb6_multi_per_w"].dropna().median()), 1) if grp["gb6_multi_per_w"].notna().any() else None,
+        "vendors": grp["vendor"].value_counts().to_dict(),
     }
+
+samsung_grp = df[df["foundry"] == "Samsung"]
+foundry_composition = {
+    "Samsung": {
+        "n": int(len(samsung_grp)),
+        "google_tensor": int((samsung_grp["vendor"] == "Google").sum()),
+        "samsung_exynos": int((samsung_grp["vendor"] == "Samsung").sum()),
+        "qualcomm_snapdragon": int((samsung_grp["vendor"] == "Qualcomm").sum()),
+        "chips": samsung_grp["soc_name"].tolist(),
+        "note": "Samsung Foundry group mixes 3 Google Tensor, 3 Samsung Exynos, and 1 Qualcomm Snapdragon chip, so vendor and foundry are confounded.",
+    },
+    "TSMC": {
+        "n": int((df["foundry"] == "TSMC").sum()),
+        "vendors": df.loc[df["foundry"] == "TSMC", "vendor"].value_counts().to_dict(),
+    },
+}
 
 node_summary = {}
 for node, grp in df.groupby("process_nm"):
@@ -144,6 +185,12 @@ for node, grp in df.groupby("process_nm"):
         "median_battery": round(float(grp["battery_score"].median()), 1),
         "median_multi_per_w": round(float(grp["gb6_multi_per_w"].dropna().median()), 1) if grp["gb6_multi_per_w"].notna().any() else None,
     }
+
+node_4_to_3_multi_pct = round((node_summary["3nm"]["median_gb6_multi"] / node_summary["4nm"]["median_gb6_multi"] - 1) * 100, 1)
+node_4_to_3_eff_pct = round((node_summary["3nm"]["median_multi_per_w"] / node_summary["4nm"]["median_multi_per_w"] - 1) * 100, 1)
+foundry_median_eff_pct = round(
+    (foundry_summary["TSMC"]["median_multi_per_w"] / foundry_summary["Samsung"]["median_multi_per_w"] - 1) * 100, 1
+)
 
 # I compute the exact Pareto frontier for GPU peak score vs thermal stability
 def get_pareto_front(sub_df, x_col, y_col):
@@ -161,6 +208,35 @@ gpu_frontier = get_pareto_front(gpu_pareto_df, "snl_score", "snl_stability_pct")
 
 cpu_pareto_df = df.dropna(subset=["gb6_multi", "battery_score"]).copy()
 cpu_frontier = get_pareto_front(cpu_pareto_df, "gb6_multi", "battery_score")
+
+sustained_rank_df = df.dropna(subset=["sustained_snl"]).sort_values("sustained_snl", ascending=False).copy()
+sustained_rank_df["sustained_snl"] = sustained_rank_df["sustained_snl"].round(1)
+sustained_gpu_ranking = sustained_rank_df[
+    ["soc_name", "vendor", "snl_score", "snl_stability_pct", "sustained_snl"]
+].to_dict(orient="records")
+for i, row in enumerate(sustained_gpu_ranking, 1):
+    row["rank"] = i
+    row["snl_score"] = float(row["snl_score"])
+    row["snl_stability_pct"] = float(row["snl_stability_pct"])
+    row["sustained_snl"] = float(row["sustained_snl"])
+
+sustained_excluded = df.loc[
+    df["snl_score"].notna() & df["snl_stability_pct"].isna(),
+    ["soc_name", "vendor", "snl_score"],
+].to_dict(orient="records")
+tdp_excluded = df.loc[df["tdp_w"].isna(), ["soc_name", "vendor", "foundry", "release_year"]].to_dict(orient="records")
+
+android_rank = sustained_rank_df[sustained_rank_df["vendor"] != "Apple"]
+sustained_gpu_highlights = {
+    "overall_leader": sustained_gpu_ranking[0]["soc_name"],
+    "overall_leader_score": sustained_gpu_ranking[0]["sustained_snl"],
+    "android_leader": android_rank.iloc[0]["soc_name"],
+    "android_leader_score": float(android_rank.iloc[0]["sustained_snl"]),
+    "android_runner_up": android_rank.iloc[1]["soc_name"],
+    "android_runner_up_score": float(android_rank.iloc[1]["sustained_snl"]),
+    "ranked_n": int(len(sustained_gpu_ranking)),
+    "excluded_n": int(len(sustained_excluded)),
+}
 
 # I train and compare three pre-silicon regression models using LOOCV and 5-fold CV
 features = ["release_year", "process_nm", "is_tsmc", "clock_mhz", "cores", "is_custom_or_all_big"]
@@ -193,17 +269,42 @@ for name, pipe in models.items():
         "cv5_20seed_r2_min": round(float(np.min(seed_r2s)), 4),
     }
 
+# Clock-only Ridge baseline for comparison against the full feature set
+X_clock = df[["clock_mhz"]].values
+clock_pipe = Pipeline([("sc", StandardScaler()), ("m", Ridge(alpha=1.0))])
+clock_preds = cross_val_predict(clock_pipe, X_clock, y, cv=loo)
+clock_only_baseline = {
+    "features": ["clock_mhz"],
+    "loocv_r2": round(float(r2_score(y, clock_preds)), 4),
+    "loocv_mae": round(float(mean_absolute_error(y, clock_preds)), 1),
+    "loocv_rmse": round(float(root_mean_squared_error(y, clock_preds)), 1),
+}
+
 # I test temporal generalization by training on 2021-2024 SoCs and predicting 2025 SoCs
 train_mask = df["release_year"] <= 2024
 test_mask = df["release_year"] == 2025
 ridge_temp = Pipeline([("sc", StandardScaler()), ("m", Ridge(alpha=1.0))])
 ridge_temp.fit(X[train_mask], y[train_mask])
 temp_preds = ridge_temp.predict(X[test_mask])
+temporal_rows = []
+test_df = df.loc[test_mask].copy()
+for (_, row), pred in zip(test_df.iterrows(), temp_preds):
+    actual = float(row["gb6_multi"])
+    predicted = float(pred)
+    temporal_rows.append({
+        "soc_name": row["soc_name"],
+        "vendor": row["vendor"],
+        "actual_gb6_multi": int(actual),
+        "predicted_gb6_multi": round(predicted, 1),
+        "error": round(predicted - actual, 1),
+        "abs_error": round(abs(predicted - actual), 1),
+    })
 temporal_eval = {
     "train_n": int(train_mask.sum()),
     "test_n": int(test_mask.sum()),
     "test_r2": round(float(r2_score(y[test_mask], temp_preds)), 4),
     "test_mae": round(float(mean_absolute_error(y[test_mask], temp_preds)), 1),
+    "per_chip": temporal_rows,
 }
 
 # I fit Ridge on full data to inspect standardized coefficients
@@ -211,26 +312,94 @@ ridge_full = Pipeline([("sc", StandardScaler()), ("m", Ridge(alpha=1.0))])
 ridge_full.fit(X, y)
 coef_map = {feat: round(float(c), 1) for feat, c in zip(features, ridge_full.named_steps["m"].coef_)}
 
+# LOOCV coefficient stability: refit Ridge on each leave-one-out training fold
+loo_coef_rows = []
+for train_idx, _ in loo.split(X):
+    fold_pipe = Pipeline([("sc", StandardScaler()), ("m", Ridge(alpha=1.0))])
+    fold_pipe.fit(X[train_idx], y[train_idx])
+    loo_coef_rows.append(fold_pipe.named_steps["m"].coef_)
+loo_coef_arr = np.vstack(loo_coef_rows)
+ridge_loocv_coef_stability = {}
+for i, feat in enumerate(features):
+    vals = loo_coef_arr[:, i]
+    ridge_loocv_coef_stability[feat] = {
+        "full_fit": coef_map[feat],
+        "loocv_min": round(float(vals.min()), 1),
+        "loocv_max": round(float(vals.max()), 1),
+        "loocv_range": round(float(vals.max() - vals.min()), 1),
+        "loocv_std": round(float(vals.std(ddof=0)), 1),
+        "sign_flips": bool((vals.min() < 0 < vals.max()) or (vals.max() < 0 < vals.min()) or (np.any(vals < 0) and np.any(vals > 0))),
+    }
+
 # I save all verified results to JSON so the notebook, slides, and Notion stay 100% consistent
+def perm_block(obs, p_val, count, digits):
+    return {
+        "diff": round(obs, digits),
+        "p": round(p_val, 6),
+        "p_display": p_display(p_val),
+        "exceedances": count,
+        "n_perm": N_PERM,
+    }
+
 summary = {
     "audit": audit,
     "snapdragon_trajectory": snap_df[["soc_name", "release_year", "foundry", "process_nm", "gb6_single", "gb6_multi", "wle_score", "snl_score", "tdp_w", "battery_score"]].to_dict(orient="records"),
     "snap_gains": snap_gains,
     "foundry_summary": foundry_summary,
+    "foundry_composition": foundry_composition,
     "permutation_tests": {
-        "gb6_multi_diff": round(obs_multi, 1), "gb6_multi_p": round(p_multi, 4),
-        "battery_diff": round(obs_batt, 2), "battery_p": round(p_batt, 4),
-        "snl_diff": round(obs_snl, 1), "snl_p": round(p_snl, 4),
+        "formula": "(count + 1) / (n_perm + 1)",
+        "n_perm": N_PERM,
+        "mean": {
+            "gb6_multi": perm_block(obs_multi, p_multi, c_multi, 1),
+            "battery_score": perm_block(obs_batt, p_batt, c_batt, 2),
+            "snl_score": perm_block(obs_snl, p_snl, c_snl, 1),
+        },
+        "median": {
+            "gb6_multi": perm_block(obs_multi_med, p_multi_med, c_multi_med, 1),
+            "battery_score": perm_block(obs_batt_med, p_batt_med, c_batt_med, 2),
+            "snl_score": perm_block(obs_snl_med, p_snl_med, c_snl_med, 1),
+        },
+        # Backward-compatible aliases for the mean tests used on chart 2 panel B
+        "gb6_multi_diff": round(obs_multi, 1),
+        "gb6_multi_p": round(p_multi, 6),
+        "gb6_multi_p_display": p_display(p_multi),
+        "battery_diff": round(obs_batt, 2),
+        "battery_p": round(p_batt, 6),
+        "battery_p_display": p_display(p_batt),
+        "snl_diff": round(obs_snl, 1),
+        "snl_p": round(p_snl, 6),
+        "snl_p_display": p_display(p_snl),
+        "gb6_multi_median_diff": round(obs_multi_med, 1),
+        "gb6_multi_median_p": round(p_multi_med, 6),
+        "gb6_multi_median_p_display": p_display(p_multi_med),
     },
     "node_summary": node_summary,
+    "node_scaling": {
+        "multi_4nm_to_3nm_pct": node_4_to_3_multi_pct,
+        "eff_4nm_to_3nm_pct": node_4_to_3_eff_pct,
+        "foundry_median_pts_per_w_pct": foundry_median_eff_pct,
+    },
     "gpu_pareto_frontier": gpu_frontier[["soc_name", "vendor", "snl_score", "snl_stability_pct"]].to_dict(orient="records"),
     "cpu_pareto_frontier": cpu_frontier[["soc_name", "vendor", "gb6_multi", "battery_score"]].to_dict(orient="records"),
+    "sustained_gpu_ranking": sustained_gpu_ranking,
+    "sustained_gpu_highlights": sustained_gpu_highlights,
+    "sustained_gpu_excluded": sustained_excluded,
+    "tdp_efficiency_excluded": tdp_excluded,
     "top_efficiency_per_w": df.dropna(subset=["gb6_multi_per_w"]).sort_values("gb6_multi_per_w", ascending=False)[
         ["soc_name", "vendor", "foundry", "process_nm", "tdp_w", "gb6_multi", "gb6_multi_per_w"]
     ].head(10).round(1).to_dict(orient="records"),
     "model_results": model_results,
+    "clock_only_baseline": clock_only_baseline,
     "temporal_eval": temporal_eval,
     "ridge_std_coefs": coef_map,
+    "ridge_loocv_coef_stability": ridge_loocv_coef_stability,
+    "feature_notes": {
+        "release_year": "Generational proxy for design era, not a pre-silicon design knob.",
+        "clock_mhz": "Published peak CPU clock.",
+        "is_tsmc": "Foundry indicator. LOOCV folds can move this coefficient because foundry is confounded with vendor and node.",
+        "process_nm": "Process node in nanometers. Smaller values indicate newer nodes; LOOCV range should be read with the foundry caveat.",
+    },
 }
 
 with open(os.path.join(base_dir, "analysis_summary.json"), "w") as f:
@@ -266,11 +435,13 @@ ax1.set_ylim(0, 12800)
 ax1.set_title("Snapdragon Flagship PPA Trajectory: +164% CPU & +188% GPU in 4 Years", fontsize=12, fontweight="bold", pad=12, loc="left")
 ax1.legend(frameon=False, loc="upper left", fontsize=9)
 plt.tight_layout()
+add_watermark(fig)
 plt.savefig(os.path.join(charts_dir, "chart1_snapdragon_trajectory.png"), dpi=300)
 plt.close()
 
 # Chart 2: Process Node Scaling & Foundry Gap (2-panel blue BI chart)
-fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9.6, 4.4), dpi=300, gridspec_kw={"width_ratios": [1.15, 1.0]})
+# Panel B plots means so the bars match the mean-difference permutation test.
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9.6, 4.6), dpi=300, gridspec_kw={"width_ratios": [1.15, 1.0]})
 
 nodes = ["5nm", "4nm", "3nm"]
 node_vals = [node_summary[n]["median_gb6_multi"] for n in nodes]
@@ -285,20 +456,22 @@ ax1.set_ylabel("Median Geekbench 6 Multi-Core", fontsize=9.5, fontweight="bold")
 ax1.set_title("A. Node Scaling (5nm to 3nm)", fontsize=11, fontweight="bold", loc="left", pad=10)
 
 f_names = ["TSMC", "Samsung"]
-f_multi = [foundry_summary[f]["median_gb6_multi"] for f in f_names]
+f_multi = [foundry_summary[f]["mean_gb6_multi"] for f in f_names]
 f_ns = [foundry_summary[f]["n"] for f in f_names]
 bars_f = ax2.bar(f_names, f_multi, width=0.46, color=[blue, slate], zorder=3)
 for bar, n_cnt, f in zip(bars_f, f_ns, f_names):
     h = bar.get_height()
-    batt_m = foundry_summary[f]["median_battery_score"]
-    ax2.text(bar.get_x() + bar.get_width()/2, h + 220, f"{int(round(h)):,} pts\n(n={n_cnt}, Batt {batt_m:.0f})", ha="center", va="bottom", fontsize=8.8, fontweight="bold", color=navy)
+    batt_m = foundry_summary[f]["mean_battery_score"]
+    ax2.text(bar.get_x() + bar.get_width()/2, h + 220, f"{h:,.0f} pts\n(n={n_cnt}, Batt {batt_m:.1f})", ha="center", va="bottom", fontsize=8.8, fontweight="bold", color=navy)
 ax2.set_ylim(0, 11200)
-ax2.set_title(f"B. Foundry Gap (Perm. p = {p_multi:.3f})", fontsize=11, fontweight="bold", loc="left", pad=10)
-ax2.text(0.5, 0.88, f"TSMC avg +{int(round(obs_multi)):,} pts\n& +{obs_batt:.1f} battery score", transform=ax2.transAxes,
-         ha="center", va="top", fontsize=8.5, fontweight="bold", color=mid_blue,
+ax2.set_ylabel("Mean Geekbench 6 Multi-Core", fontsize=9.5, fontweight="bold")
+ax2.set_title(f"B. Foundry Gap (mean perm. p = {p_display(p_multi)})", fontsize=11, fontweight="bold", loc="left", pad=10)
+ax2.text(0.5, 0.90, f"TSMC mean +{int(round(obs_multi)):,} pts\nmedian gap {int(round(obs_multi_med)):,} (p = {p_display(p_multi_med)})",
+         transform=ax2.transAxes, ha="center", va="top", fontsize=8.2, fontweight="bold", color=mid_blue,
          bbox=dict(boxstyle="round,pad=0.35", facecolor="#E6F2FB", edgecolor=mid_blue, lw=0.8))
 
 plt.tight_layout(w_pad=2.2)
+add_watermark(fig)
 plt.savefig(os.path.join(charts_dir, "chart2_foundry_node_ppa.png"), dpi=300)
 plt.close()
 
@@ -367,40 +540,70 @@ ax.set_ylim(48, 104)
 ax.set_title(f"GPU Peak vs. Thermal Stability Pareto Frontier (n={len(gpu_pareto_df)} Verified SoCs)", fontsize=11.5, fontweight="bold", loc="left", pad=10)
 ax.legend(frameon=True, facecolor="#FFFFFF", edgecolor=grid_c, loc="lower left", ncol=3, fontsize=8.2)
 plt.tight_layout()
+add_watermark(fig)
 plt.savefig(os.path.join(charts_dir, "chart3_gpu_thermal_pareto.png"), dpi=300)
 plt.close()
 
-# Chart 4: CPU Multi-Core Efficiency per Watt of Sustained TDP (pts/W)
+# Chart 4: published TDP proxy ranking plus the CPU Pareto frontier from analysis_summary.json
 eff_df = df.dropna(subset=["gb6_multi_per_w"]).sort_values("gb6_multi_per_w", ascending=True).copy()
-fig, ax = plt.subplots(figsize=(9.2, 5.2), dpi=300)
+fig, (ax_eff, ax_par) = plt.subplots(1, 2, figsize=(10.8, 6.4), dpi=300, gridspec_kw={"width_ratios": [1.18, 1.0]})
 y_pos = np.arange(len(eff_df))
 bar_cols = [blue if v == "Qualcomm" else (navy if v == "Apple" else (cyan if v == "MediaTek" else muted)) for v in eff_df["vendor"]]
-bars_e = ax.barh(y_pos, eff_df["gb6_multi_per_w"], height=0.68, color=bar_cols, zorder=3)
+bars_e = ax_eff.barh(y_pos, eff_df["gb6_multi_per_w"], height=0.68, color=bar_cols, zorder=3)
 
 clean_soc = [s.replace("Qualcomm ", "").replace("MediaTek ", "").replace("Samsung ", "").replace("Google ", "").replace(" (Gen 4)", "") for s in eff_df["soc_name"]]
-ax.set_yticks(y_pos)
-ax.set_yticklabels(clean_soc, fontsize=8.3, fontweight="bold")
+ax_eff.set_yticks(y_pos)
+ax_eff.set_yticklabels(clean_soc, fontsize=8.0, fontweight="bold")
 for bar, tdp_val in zip(bars_e, eff_df["tdp_w"]):
     w_val = bar.get_width()
-    ax.text(w_val + 18, bar.get_y() + bar.get_height()/2, f"{w_val:.0f} pts/W ({tdp_val:g}W)", va="center", ha="left", fontsize=8, color=navy, fontweight="bold")
+    ax_eff.text(w_val + 16, bar.get_y() + bar.get_height()/2, f"{w_val:.0f} pts/W ({tdp_val:g}W)", va="center", ha="left", fontsize=7.4, color=navy, fontweight="bold")
 
-ax.set_xlim(0, 1680)
-ax.set_xlabel("Geekbench 6 Multi-Core Points per Watt of Sustained TDP", fontsize=9.5, fontweight="bold")
-ax.set_title(f"CPU Multi-Core Performance per Sustained Watt (n={len(eff_df)} SoCs with Verified TDP)", fontsize=11.5, fontweight="bold", loc="left", pad=10)
-from matplotlib.patches import Patch
+ax_eff.set_xlim(0, 1980)
+ax_eff.set_xlabel("GB6 Multi-Core Points per Published TDP Proxy", fontsize=8.8, fontweight="bold")
+ax_eff.set_title(f"A. Efficiency vs Published TDP Proxy (n={len(eff_df)})", fontsize=10.5, fontweight="bold", loc="left", pad=10)
 legend_el = [
     Patch(facecolor=blue, label="Qualcomm"),
     Patch(facecolor=navy, label="Apple"),
     Patch(facecolor=cyan, label="MediaTek"),
     Patch(facecolor=muted, label="Samsung / Google"),
 ]
-ax.legend(handles=legend_el, frameon=False, loc="lower right", fontsize=8.5)
-plt.tight_layout()
+ax_eff.legend(handles=legend_el, frameon=False, loc="lower right", fontsize=7.6)
+
+ax_par.plot(cpu_frontier["gb6_multi"], cpu_frontier["battery_score"], color=mid_blue, lw=2.0, ls="--", zorder=2, label="Pareto Frontier")
+for v, st in vendor_style.items():
+    sub = cpu_pareto_df[cpu_pareto_df["vendor"] == v]
+    if len(sub) > 0:
+        ax_par.scatter(sub["gb6_multi"], sub["battery_score"], c=st["color"], marker=st["marker"], s=st["size"] - 10,
+                       edgecolors="#FFFFFF", linewidths=0.9, zorder=4, label=v)
+cpu_label_offsets = {
+    "Apple A18 Pro": (-8, 8, "right"),
+    "Apple A19 Pro": (-8, -12, "right"),
+    "Qualcomm Snapdragon 8 Elite Gen 5": (8, -12, "left"),
+}
+cpu_short = {
+    "Apple A18 Pro": "A18 Pro",
+    "Apple A19 Pro": "A19 Pro",
+    "Qualcomm Snapdragon 8 Elite Gen 5": "SD 8 Elite Gen 5",
+}
+for _, row in cpu_frontier.iterrows():
+    nm = row["soc_name"]
+    dx, dy, ha = cpu_label_offsets.get(nm, (8, 6, "left"))
+    ax_par.annotate(cpu_short.get(nm, nm), (row["gb6_multi"], row["battery_score"]),
+                    xytext=(dx, dy), textcoords="offset points", ha=ha, fontsize=8.4, fontweight="bold",
+                    color=blue if row["vendor"] == "Qualcomm" else navy)
+ax_par.set_xlabel("Geekbench 6 Multi-Core", fontsize=8.8, fontweight="bold")
+ax_par.set_ylabel("NanoReview Battery Score", fontsize=8.8, fontweight="bold")
+ax_par.set_title("B. CPU Pareto: Multi-Core vs Battery Score", fontsize=10.5, fontweight="bold", loc="left", pad=10)
+ax_par.legend(frameon=True, facecolor="#FFFFFF", edgecolor=grid_c, loc="lower left", fontsize=7.4, ncol=2)
+ax_par.set_ylim(84.5, 98.5)
+
+plt.tight_layout(w_pad=2.0)
+add_watermark(fig)
 plt.savefig(os.path.join(charts_dir, "chart4_cpu_efficiency_pareto.png"), dpi=300)
 plt.close()
 
 # Chart 5: Pre-Silicon Regression Validation (Actual vs LOOCV Predicted + Feature Importance)
-fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9.6, 4.4), dpi=300, gridspec_kw={"width_ratios": [1.15, 1.0]})
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9.6, 4.5), dpi=300, gridspec_kw={"width_ratios": [1.15, 1.0]})
 
 best_preds = loo_preds["Ridge (alpha=1.0)"]
 q_mask = (df["vendor"] == "Qualcomm").values
@@ -417,10 +620,10 @@ mae_val = model_results["Ridge (alpha=1.0)"]["loocv_mae"]
 ax1.set_title(f"A. Ridge LOOCV (R2 = {r2_val:.3f}, MAE = {mae_val:.0f})", fontsize=10.5, fontweight="bold", loc="left", pad=10)
 ax1.legend(frameon=False, loc="upper left", fontsize=8.3)
 
-# Standardized feature effects
+# Standardized feature effects with LOOCV min-max ranges
 feat_labels = {
     "clock_mhz": "Peak CPU Clock (MHz)",
-    "release_year": "Release Year",
+    "release_year": "Release Year (gen. proxy)",
     "is_custom_or_all_big": "Custom / All-Big-Core",
     "is_tsmc": "TSMC Foundry",
     "cores": "CPU Core Count",
@@ -432,18 +635,28 @@ f_vals = [v for _, v in coef_items]
 f_cols = [blue if v >= 0 else slate for v in f_vals]
 y_f = np.arange(len(f_labs))
 ax2.barh(y_f, f_vals, height=0.58, color=f_cols, zorder=3)
+for i, (feat, v) in enumerate(coef_items):
+    lo = ridge_loocv_coef_stability[feat]["loocv_min"]
+    hi = ridge_loocv_coef_stability[feat]["loocv_max"]
+    ax2.plot([lo, hi], [i, i], color=navy, lw=1.3, zorder=4)
+    ax2.plot([lo, lo], [i - 0.12, i + 0.12], color=navy, lw=1.1, zorder=4)
+    ax2.plot([hi, hi], [i - 0.12, i + 0.12], color=navy, lw=1.1, zorder=4)
 ax2.axvline(0, color=navy, lw=1.0)
-for i, v in enumerate(f_vals):
-    offset = 35 if v >= 0 else -35
-    ha = "left" if v >= 0 else "right"
-    ax2.text(v + offset, i, f"{v:+.0f}", va="center", ha=ha, fontsize=8.3, fontweight="bold", color=navy)
+for i, (feat, v) in enumerate(coef_items):
+    lo = ridge_loocv_coef_stability[feat]["loocv_min"]
+    hi = ridge_loocv_coef_stability[feat]["loocv_max"]
+    if v >= 0:
+        ax2.text(hi + 28, i, f"{v:+.0f}", va="center", ha="left", fontsize=8.3, fontweight="bold", color=navy)
+    else:
+        ax2.text(lo - 28, i, f"{v:+.0f}", va="center", ha="right", fontsize=8.3, fontweight="bold", color=navy)
 ax2.set_yticks(y_f)
 ax2.set_yticklabels(f_labs, fontsize=8.5, fontweight="bold")
-ax2.set_xlim(-650, 1450)
-ax2.set_xlabel("Std. Effect on Multi-Core Score (pts / 1 SD)", fontsize=9, fontweight="bold")
-ax2.set_title("B. Pre-Silicon Design Drivers", fontsize=10.5, fontweight="bold", loc="left", pad=10)
+ax2.set_xlim(-780, 1580)
+ax2.set_xlabel("Std. Coefficient on Multi-Core Score (pts / 1 SD)", fontsize=9, fontweight="bold")
+ax2.set_title("B. Standardized Ridge Coefficients", fontsize=10.5, fontweight="bold", loc="left", pad=10)
 
 plt.tight_layout(w_pad=2.0)
+add_watermark(fig)
 plt.savefig(os.path.join(charts_dir, "chart5_model_validation.png"), dpi=300)
 plt.close()
 
@@ -454,10 +667,17 @@ print(json.dumps({
     "foundry_summary": foundry_summary,
     "permutation_tests": summary["permutation_tests"],
     "node_summary": node_summary,
+    "node_scaling": summary["node_scaling"],
     "gpu_pareto_n": len(gpu_pareto_df),
     "gpu_frontier": [r["soc_name"] for r in summary["gpu_pareto_frontier"]],
+    "sustained_gpu_highlights": sustained_gpu_highlights,
+    "sustained_gpu_excluded": [r["soc_name"] for r in sustained_excluded],
+    "tdp_efficiency_excluded": [r["soc_name"] for r in tdp_excluded],
     "top3_eff": summary["top_efficiency_per_w"][:4],
+    "cpu_pareto_frontier": summary["cpu_pareto_frontier"],
     "model_results": model_results,
+    "clock_only_baseline": clock_only_baseline,
     "temporal_eval": temporal_eval,
     "ridge_std_coefs": coef_map,
+    "ridge_loocv_coef_stability": ridge_loocv_coef_stability,
 }, indent=2))
