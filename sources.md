@@ -1,4 +1,4 @@
-# Verified Public Sources — Mobile SoC PPA & Thermal Efficiency Dataset
+# Verified Public Sources: Mobile SoC PPA & Thermal Efficiency Dataset
 
 Total verified SoCs: 26 commercially shipped mobile processors (2021-2025) across 5 vendors (Qualcomm, Apple, MediaTek, Samsung, Google).
 
@@ -40,3 +40,40 @@ Total verified SoCs: 26 commercially shipped mobile processors (2021-2025) acros
 - **Apple A18 Pro Die Area (105 mm2):** https://wccftech.com/a18-pro-die-size-bigger-than-the-a17-pro-slc-cache-bigger-than-a18/ and https://en.wikipedia.org/wiki/Apple_A18.
 - **Snapdragon 8 Elite Die Area (124.1 mm2):** https://en.namu.wiki/w/%ED%80%84%EC%BB%B4%20%EC%8A%A4%EB%83%85%EB%93%9C%EB%9E%98%EA%B3%A4/8%20%EC%8B%9C%EB%A6%AC%EC%A6%88/8%20Elite.
 - **Unverified Rumor Audit (Excluded):** Dimensity 9400 150 mm2 die size rumor explicitly left blank (`NaN`) per https://www.itechguides.com/did-the-dimensity-9400-have-the-biggest-die-size-in-a-smartphone-chip/ because MediaTek never confirmed the figure.
+
+## Data Dictionary (30 Columns)
+
+Blank cells stay blank. No missing value was imputed. Derived fields such as `sustained_snl` and `gb6_multi_per_w` are computed in `analyze_soc_ppa.py` and stored in `analysis_summary.json`.
+
+| Column | Definition | Unit | Source |
+| --- | --- | --- | --- |
+| soc_slug | Stable chip identifier matching the NanoReview URL slug | text | NanoReview |
+| vendor | Company that designed the SoC | text | NanoReview |
+| soc_name | Commercial SoC name | text | NanoReview |
+| tier | Portfolio tier used in this project: Flagship or Upper-Midrange | text | Analyst classification from public product positioning |
+| release_year | Calendar year of commercial release | year | NanoReview |
+| announced | Announcement month and year | text | NanoReview |
+| foundry | Manufacturer of the silicon: TSMC or Samsung | text | NanoReview |
+| process_nm | Advertised process node | nanometers | NanoReview |
+| cores | CPU core count | cores | NanoReview |
+| clock_mhz | Peak advertised CPU clock | MHz | NanoReview |
+| arch_type | CPU family used in modeling: Custom Apple Silicon, Custom Oryon (All-Big), Arm All-Big-Core, or Arm Tri/Quad-Cluster | text | NanoReview core layout, grouped for analysis |
+| cpu_architecture | Published core cluster description | text | NanoReview |
+| gpu_name | Integrated GPU name | text | NanoReview |
+| gpu_gflops | Theoretical GPU throughput | GFLOPS | NanoReview |
+| tdp_w | Published TDP used as a sustained-power proxy, not a lab power-rail measurement | watts | NanoReview |
+| peak_cpu_power_w | Measured peak CPU power from independent lab tests | watts | Geekerwan via Notebookcheck |
+| die_area_mm2 | Confirmed public die area | mm2 | Wccftech / Wikipedia for Apple A18 Pro; Namu Wiki for Snapdragon 8 Elite |
+| gb6_single | Geekbench 6 single-core score | points | NanoReview |
+| gb6_multi | Geekbench 6 multi-core score | points | NanoReview |
+| wle_score | 3DMark Wild Life Extreme peak score | points | NanoReview |
+| wle_stability_pct | 3DMark Wild Life Extreme stability | percent | NanoReview |
+| snl_score | 3DMark Steel Nomad Light peak score | points | NanoReview |
+| snl_stability_pct | 3DMark Steel Nomad Light thermal stability | percent | NanoReview |
+| sb_score | 3DMark Solar Bay peak score | points | NanoReview |
+| sb_stability_pct | 3DMark Solar Bay stability | percent | NanoReview |
+| antutu_11 | AnTuTu v11 total score | points | NanoReview |
+| battery_score | NanoReview battery / efficiency composite score | points | NanoReview |
+| cpu_rating | NanoReview CPU rating | points | NanoReview |
+| gpu_rating | NanoReview GPU rating | points | NanoReview |
+| source_url | Primary public page used for that SoC row | URL | NanoReview |
